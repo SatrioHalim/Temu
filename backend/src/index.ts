@@ -1,7 +1,7 @@
+import "dotenv/config";
 import express from "express";
 import bodyParser from "body-parser";
 import router from "./routes/api";
-import "dotenv/config";
 import connectDB from "./utils/database";
 import docs from "./docs/route";
 import cors from "cors";
