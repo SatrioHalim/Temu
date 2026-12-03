@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import * as Yup from "yup";
-import UserModel from "../models/user.model";
+import UserModel, { sendActivationEmail } from "../models/user.model";
 import { encrypt } from "../utils/encryption";
 import { generateToken } from "../utils/jwt";
 import { IReqUser } from "../middlewares/auth.middleware";
@@ -17,6 +17,9 @@ type TLogin = {
   identifier: string;
   password: string;
 };
+
+// jeda minimal antar kirim ulang email aktivasi (60 detik)
+const RESEND_COOLDOWN_MS = 60 * 1000;
 
 const registerValidateSchema = Yup.object({
   fullname: Yup.string().required("Fullname is required"),
@@ -178,11 +181,19 @@ export default {
      #swagger.tags = ["Auth"]
      #swagger.requestBody = {
      required: true,
-     schema: {$ref: '#components/schemas/ActivationRequest'} 
+     schema: {$ref: '#/components/schemas/ActivationRequest'} 
      }
      */
     try {
       const { code } = req.body as { code: string };
+
+      // tanpa ini, code undefined bisa bikin filter kosong dan user lain ikut aktif
+      if (typeof code !== "string" || !code) {
+        return res.status(400).json({
+          message: "Activation code is required",
+          data: null,
+        });
+      }
 
       const user = await UserModel.findOneAndUpdate(
         {
@@ -196,9 +207,76 @@ export default {
         },
       );
 
+      // null artinya tidak ada user dengan kode tersebut
+      if (!user) {
+        return res.status(400).json({
+          message: "Invalid activation code",
+          data: null,
+        });
+      }
+
       res.status(200).json({
         message: "Account activated successfully",
         data: user,
+      });
+    } catch (error) {
+      const err = error as unknown as Error;
+      res.status(400).json({
+        message: err.message,
+        data: null,
+      });
+    }
+  },
+  resendActivation: async (req: Request, res: Response) => {
+    /**
+     #swagger.tags = ["Auth"]
+     #swagger.requestBody = {
+     required: true,
+     schema: {$ref: '#/components/schemas/ResendActivationRequest'}
+     }
+     */
+    try {
+      const { email } = req.body as { email: string };
+
+      if (typeof email !== "string" || !email) {
+        return res.status(400).json({
+          message: "Email is required",
+          data: null,
+        });
+      }
+
+      // cari user yang belum aktif dan sudah lewat jeda, sekaligus catat waktu kirim
+      // cek + update dalam satu query supaya request bersamaan tidak kirim email dobel
+      const user = await UserModel.findOneAndUpdate(
+        {
+          email,
+          isActive: false,
+          $or: [
+            // null mencakup user lama yang belum punya field ini
+            { activationEmailSentAt: null },
+            {
+              activationEmailSentAt: {
+                $lte: new Date(Date.now() - RESEND_COOLDOWN_MS),
+              },
+            },
+          ],
+        },
+        { activationEmailSentAt: new Date() },
+        { new: true },
+      );
+
+      // sengaja tanpa await, supaya lama response tidak membocorkan email terdaftar
+      if (user) {
+        sendActivationEmail(user).catch((error) =>
+          console.error("Error resending email:", error),
+        );
+      }
+
+      // response selalu sama, email terdaftar atau tidak
+      res.status(200).json({
+        message:
+          "If the account exists and is not active, an activation email will be sent. Please wait 60 seconds before retrying",
+        data: null,
       });
     } catch (error) {
       const err = error as unknown as Error;

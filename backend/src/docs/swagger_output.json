@@ -127,12 +127,43 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#components/schemas/ActivationRequest"
+                "$ref": "#/components/schemas/ActivationRequest"
               }
             },
             "application/xml": {
               "schema": {
-                "$ref": "#components/schemas/ActivationRequest"
+                "$ref": "#/components/schemas/ActivationRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/resend-activation": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendActivationRequest"
+              }
+            },
+            "application/xml": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendActivationRequest"
               }
             }
           }
@@ -202,6 +233,18 @@
         },
         "xml": {
           "name": "ActivationRequest"
+        }
+      },
+      "ResendActivationRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "john@yopmail.com"
+          }
+        },
+        "xml": {
+          "name": "ResendActivationRequest"
         }
       }
     }
