@@ -38,6 +38,9 @@ const doc = {
       ActivationRequest: {
         code: "abcdef",
       },
+      ResendActivationRequest: {
+        email: "john@yopmail.com",
+      },
     },
   },
 };
